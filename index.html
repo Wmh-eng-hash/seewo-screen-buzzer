@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>课堂抢答 - 语文 (希沃大屏版)</title>
+    <style>
+        :root {
+            --bg-color: #eef2f6;
+            --glass-bg: rgba(255, 255, 255, 0.7);
+            --glass-border: rgba(255, 255, 255, 1);
+            --text-main: #1d1d1f;
+            --text-sub: #86868b;
+            --accent: #007aff;
+            --red-team: #ff3b30;
+            --blue-team: #007aff;
+            --success: #34c759;
+            --danger: #ff3b30;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0; padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+            user-select: none;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            background-image: radial-gradient(circle at 10% 20%, rgba(200, 220, 255, 0.4) 0%, transparent 40%),
+                              radial-gradient(circle at 90% 80%, rgba(255, 220, 240, 0.4) 0%, transparent 40%);
+            height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+        }
+
+        .glass {
+            background: var(--glass-bg);
+            backdrop-filter: blur(30px);
+            -webkit-backdrop-filter: blur(30px);
+            border: 1px solid var(--glass-border);
+            border-radius: 32px;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.05), inset 0 2px 0 rgba(255, 255, 255, 0.9);
+        }
+
+        /* 页面容器 */
+        .page {
+            width: 95vw; height: 92vh;
+            display: none;
+            flex-direction: column;
+            animation: fadeIn 0.4s ease forwards;
+        }
+        .page.active { display: flex; }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: scale(0.98); }
+            to { opacity: 1; transform: scale(1); }
+        }
+
+        /* ===== 首页 ===== */
+        #page-home { justify-content: center; align-items: center; }
+        .home-card { width: 500px; padding: 50px 40px; text-align: center; }
+        .home-title { font-size: 48px; font-weight: 800; margin-bottom: 40px; letter-spacing: 2px; }
+        .btn {
+            width: 100%; padding: 20px; margin-bottom: 15px;
+            border: none; border-radius: 20px; font-size: 20px; font-weight: 600;
+            cursor: pointer; transition: all 0.2s ease;
+            background: rgba(255, 255, 255, 0.9); color: var(--text-main);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.03);
+        }
+        .btn:active { transform: scale(0.96); }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-green { background: var(--success); color: white; }
+
+        /* ===== 答题页 ===== */
+        .top-bar {
+            height: 60px; margin-bottom: 10px;
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 0 20px;
+        }
+        .progress-wrapper {
+            flex: 1; display: flex; justify-content: center; align-items: center; gap: 20px;
+        }
+        .progress-container {
+            width: 60%; height: 16px;
+            background: rgba(0,0,0,0.05);
+            border-radius: 10px; overflow: hidden;
+            position: relative;
+        }
+        .progress-bar {
+            height: 100%; width: 0%;
+            background: linear-gradient(90deg, #4FACFE 0%, #00F2FE 100%);
+            border-radius: 10px;
+            transition: width 0.4s ease;
+        }
+        .progress-text { font-weight: 700; color: var(--text-sub); font-size: 18px; white-space: nowrap; }
+        
+        .btn-paper-top {
+            padding: 10px 20px; font-size: 16px; border-radius: 12px;
+            background: rgba(255,255,255,0.8); border: 1px solid #ddd;
+            cursor: pointer; font-weight: bold;
+        }
+
+        .game-main {
+            flex: 1; display: flex; gap: 20px; height: calc(100% - 70px);
+        }
+
+        /* 左右队伍面板 */
+        .team-panel {
+            width: 25%; display: flex; flex-direction: column; gap: 15px;
+            padding: 20px; position: relative;
+        }
+        .team-header { text-align: center; font-size: 28px; font-weight: 800; letter-spacing: 2px; }
+        .team-red .team-header { color: var(--red-team); }
+        .team-blue .team-header { color: var(--blue-team); }
+
+        /* 计分板 */
+        .score-board {
+            text-align: center; background: rgba(255,255,255,0.6);
+            padding: 15px; border-radius: 20px; border: 1px solid rgba(255,255,255,0.8);
+        }
+        .score-number { font-size: 56px; font-weight: 900; line-height: 1; margin-bottom: 8px; }
+        .score-bar-bg { height: 12px; background: rgba(0,0,0,0.05); border-radius: 6px; overflow: hidden; }
+        .score-bar-fill { height: 100%; width: 0%; transition: width 0.5s ease; }
+        .team-red .score-bar-fill { background: var(--red-team); }
+        .team-blue .score-bar-fill { background: var(--blue-team); }
+
+        /* 抢答按钮 */
+        .buzz-btn {
+            padding: 20px; font-size: 28px; font-weight: 800; border-radius: 20px;
+            border: none; cursor: pointer; transition: all 0.2s;
+            display: flex; justify-content: center; align-items: center;
+            background: rgba(255,255,255,0.8); color: var(--text-main);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.05); border: 2px solid transparent;
+            height: 120px;
+        }
+        .buzz-btn:active { transform: scale(0.95); }
+        .team-red .buzz-btn { color: var(--red-team); border-color: rgba(255, 59, 48, 0.3); }
+        .team-blue .buzz-btn { color: var(--blue-team); border-color: rgba(0, 122, 255, 0.3); }
+        
+        .buzz-btn.ready { animation: pulse 2s infinite; }
+        @keyframes pulse {
+            0% { box-shadow: 0 0 0 0 rgba(0,0,0,0.1); }
+            50% { box-shadow: 0 0 0 15px rgba(0,0,0,0); }
+            100% { box-shadow: 0 0 0 0 rgba(0,0,0,0); }
+        }
+        .team-red .buzz-btn.ready { animation-name: pulseRed; }
+        @keyframes pulseRed {
+            0% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0.3); }
+            70% { box-shadow: 0 0 0 20px rgba(255, 59, 48, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(255, 59, 48, 0); }
+        }
+        .team-blue .buzz-btn.ready { animation-name: pulseBlue; }
+        @keyframes pulseBlue {
+            0% { box-shadow: 0 0 0 0 rgba(0, 122, 255, 0.3); }
+            70% { box-shadow: 0 0 0 20px rgba(0, 122, 255, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(0, 122, 255, 0); }
+        }
+
+        .buzz-btn:disabled { background: rgba(200,200,200,0.3); color: #aaa; border-color: transparent; animation: none; cursor: not-allowed; }
+        .buzz-btn.active { color: white; animation: none; }
+        .team-red .buzz-btn.active { background: var(--red-team); }
+        .team-blue .buzz-btn.active { background: var(--blue-team); }
+
+        /* 两侧专属选项区 (默认隐藏，抢答后出现) */
+        .side-options {
+            display: none; flex-direction: column; gap: 10px; flex: 1;
+            opacity: 0; transition: opacity 0.3s;
+        }
+        .side-options.show { display: flex; opacity: 1; }
+        .side-option-btn {
+            padding: 15px; font-size: 18px; font-weight: 600; border-radius: 12px;
+            border: 1px solid rgba(0,0,0,0.1); background: rgba(255,255,255,0.9);
+            cursor: pointer; text-align: left; transition: all 0.2s;
+        }
+        .side-option-btn:active { transform: scale(0.98); }
+        .side-option-btn.correct { background: rgba(52, 199, 89, 0.15); border-color: var(--success); color: var(--success); }
+        .side-option-btn.wrong { background: rgba(255, 59, 48, 0.15); border-color: var(--danger); color: var(--danger); }
+        .side-option-btn:disabled { pointer-events: none; opacity: 0.6; }
+
+        /* 中间题目面板 (纯展示) */
+        .center-panel {
+            width: 50%; padding: 40px; display: flex; flex-direction: column;
+            justify-content: center; position: relative; text-align: center;
+        }
+        .question-title {
+            font-size: 42px; font-weight: 800; line-height: 1.4; margin-bottom: 40px;
+        }
+        /* 中间静态选项网格 */
+        .center-options {
+            display: grid; grid-template-columns: 1fr 1fr; gap: 20px;
+        }
+        .center-option {
+            padding: 25px; font-size: 32px; font-weight: 700;
+            border-radius: 20px; background: rgba(255,255,255,0.6);
+            border: 1px solid rgba(255,255,255,0.9); text-align: left;
+            color: var(--text-sub); transition: all 0.3s;
+        }
+        .center-option.highlight { color: var(--success); background: rgba(52, 199, 89, 0.15); border-color: var(--success); }
+        
+        .control-area { margin-top: 30px; height: 60px; }
+        #btn-next { padding: 15px 60px; font-size: 24px; border-radius: 30px; display: none; }
+
+        /* ===== 结束页 ===== */
+        #page-end { justify-content: center; align-items: center; }
+        .end-card { width: 600px; padding: 50px; text-align: center; }
+        .end-title { font-size: 56px; font-weight: 800; margin-bottom: 30px; }
+        .final-scores { display: flex; justify-content: center; gap: 50px; margin-bottom: 40px; }
+        .final-team { font-size: 32px; font-weight: 800; }
+        .final-team span { display: block; font-size: 60px; margin-top: 10px; }
+        .final-red span { color: var(--red-team); }
+        .final-blue span { color: var(--blue-team); }
+
+        /* 弹窗 */
+        .modal {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0, 0, 0, 0.3); backdrop-filter: blur(5px);
+            display: none; justify-content: center; align-items: center; z-index: 1000;
+        }
+        .modal.active { display: flex; }
+        .modal-content {
+            width: 90%; max-width: 600px; padding: 40px; position: relative;
+            background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(30px);
+            border-radius: 32px; max-height: 80vh; overflow-y: auto;
+        }
+        .close-btn { position: absolute; top: 30px; right: 30px; font-size: 32px; cursor: pointer; color: #aaa; }
+        .form-group { margin-bottom: 25px; text-align: left; }
+        .form-group label { display: block; margin-bottom: 10px; font-size: 18px; font-weight: 600; }
+        .form-group input, .form-group select {
+            width: 100%; padding: 18px; border-radius: 16px; font-size: 18px;
+            border: 1px solid rgba(0,0,0,0.1); background: white;
+        }
+        .paper-item { margin-bottom: 20px; padding-bottom: 20px; border-bottom: 1px solid #eee; text-align: left; }
+        .paper-item:last-child { border: none; }
+
+        /* 开发者Demo隐藏按钮 */
+        #dev-demo-btn { position: fixed; bottom: 10px; right: 10px; opacity: 0.1; font-size: 12px; cursor: pointer; z-index: 9999; }
+        #dev-demo-btn:hover { opacity: 0.8; }
+    </style>
+</head>
+<body>
+
+    <!-- 首页 -->
+    <div id="page-home" class="page active">
+        <div class="home-card glass">
+            <h1 class="home-title">课堂抢答 - 语文</h1>
+            <button class="btn btn-green" id="btn-import">📂 导入题库开始</button>
+            <input type="file" id="file-input" accept=".json,.csv" style="display: none;">
+            <button class="btn btn-primary" id="btn-start-demo">🚀 直接开始 (演示题库)</button>
+            <div style="display: flex; gap: 10px; margin-top: 10px;">
+                <button class="btn" style="font-size: 16px; padding: 12px;" id="btn-dl-json">下载 JSON 模板</button>
+                <button class="btn" style="font-size: 16px; padding: 12px;" id="btn-dl-csv">下载 CSV 模板</button>
+            </div>
+            <button class="btn" id="btn-settings" style="margin-top: 20px;">⚙️ 设置 AI 密钥</button>
+            <div style="margin-top: 20px; color: #aaa; font-size: 14px;">制作者: 王骏滔 | 大屏适配版</div>
+        </div>
+    </div>
+
+    <!-- 答题页 -->
+    <div id="page-quiz" class="page">
+        <!-- 顶部 -->
+        <div class="top-bar">
+            <div style="width: 120px;"></div> <!-- 占位，保持进度条居中 -->
+            <div class="progress-wrapper">
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress-bar"></div>
+                </div>
+                <div class="progress-text" id="progress-text">0 / 0</div>
+            </div>
+            <button class="btn-paper-top" id="btn-view-paper-quiz">📋 查看试卷</button>
+        </div>
+
+        <div class="game-main">
+            <!-- 红队 -->
+            <div class="team-panel team-red glass">
+                <div class="team-header">红 队</div>
+                <div class="score-board">
+                    <div class="score-number" id="score-red-text">0</div>
+                    <div class="score-bar-bg"><div class="score-bar-fill" id="score-red-bar"></div></div>
+                </div>
+                <button class="buzz-btn ready" id="buzz-red">按此抢答</button>
+                <!-- 红队专属选项 -->
+                <div class="side-options" id="side-options-red">
+                    <!-- JS 渲染 -->
+                </div>
+            </div>
+
+            <!-- 中间题目展示区 -->
+            <div class="center-panel glass">
+                <div class="question-title" id="q-title">题目加载中...</div>
+                <!-- 仅供观看的静态选项 -->
+                <div class="center-options" id="center-options">
+                    <!-- JS 渲染 -->
+                </div>
+                <div class="control-area">
+                    <button class="btn btn-primary" id="btn-next">下一题 →</button>
+                </div>
+            </div>
+
+            <!-- 蓝队 -->
+            <div class="team-panel team-blue glass">
+                <div class="team-header">蓝 队</div>
+                <div class="score-board">
+                    <div class="score-number" id="score-blue-text">0</div>
+                    <div class="score-bar-bg"><div class="score-bar-fill" id="score-blue-bar"></div></div>
+                </div>
+                <button class="buzz-btn ready" id="buzz-blue">按此抢答</button>
+                <!-- 蓝队专属选项 -->
+                <div class="side-options" id="side-options-blue">
+                    <!-- JS 渲染 -->
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 结束页 -->
+    <div id="page-end" class="page">
+        <div class="end-card glass">
+            <h1 class="end-title">🎉 答题结束</h1>
+            <div class="final-scores">
+                <div class="final-team final-red">红队得分<span id="final-red">0</span></div>
+                <div class="final-team final-blue">蓝队得分<span id="final-blue">0</span></div>
+            </div>
+            <button class="btn btn-primary" id="btn-view-paper-end" style="margin-bottom: 15px;">查看完整试卷</button>
+            <button class="btn" id="btn-restart">返回首页</button>
+        </div>
+    </div>
+
+    <!-- 弹窗：设置 -->
+    <div class="modal" id="modal-settings">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2 style="margin-bottom: 30px; text-align: center;">系统设置</h2>
+            <div class="form-group">
+                <label>NVIDIA API Key (仅本地存储)</label>
+                <input type="password" id="input-key" placeholder="nvapi-...">
+            </div>
+            <div class="form-group">
+                <label>选择大模型</label>
+                <select id="select-model">
+                    <option value="nvidia/nemotron-3-ultra-550b-a55b">Nemotron 3 Ultra (550B - 旗舰)</option>
+                    <option value="nvidia/nemotron-3-super-120b-a12b">Nemotron 3 Super (120B - 轻量)</option>
+                </select>
+            </div>
+            <button class="btn btn-primary" id="btn-save-settings">保存设置</button>
+        </div>
+    </div>
+
+    <!-- 弹窗：试卷查看 -->
+    <div class="modal" id="modal-paper">
+        <div class="modal-content">
+            <span class="close-btn">&times;</span>
+            <h2 style="margin-bottom: 20px; text-align: center;">试卷回顾</h2>
+            <div id="paper-list"></div>
+        </div>
+    </div>
+
+    <div id="dev-demo-btn">Demo</div>
+
+    <script>
+        // ================= 状态与数据 =================
+        const state = {
+            questions: [],
+            currentIndex: 0,
+            scoreRed: 0,
+            scoreBlue: 0,
+            buzzedTeam: null,
+            answered: false,
+            maxScore: 100,
+            apiKey: '',
+            model: 'nvidia/nemotron-3-ultra-550b-a55b'
+        };
+
+        const demoData = [
+            { id: 1, question: "下列哪句诗的作者是李白？", options: ["春眠不觉晓", "举头望明月", "春种一粒粟", "红掌拨清波"], answer: "B" },
+            { id: 2, question: "'温故而知新'出自哪部经典？", options: ["《孟子》", "《论语》", "《老子》", "《庄子》"], answer: "B" },
+            { id: 3, question: "《红楼梦》的作者是谁？", options: ["罗贯中", "施耐庵", "曹雪芹", "吴承恩"], answer: "C" },
+            { id: 4, question: "下列哪个字有'水'的意思？", options: ["木", "火", "氵", "土"], answer: "C" },
+            { id: 5, question: "'锄禾日当午'的下一句是？", options: ["汗滴禾下土", "谁知盘中餐", "粒粒皆辛苦", "春种一粒粟"], answer: "A" }
+        ];
+
+        // ================= UI 控制 =================
+        const $ = id => document.getElementById(id);
+        
+        function switchPage(pageId) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            $(pageId).classList.add('active');
+        }
+
+        function openModal(id) { $(id).classList.add('active'); }
+        function closeModal(id) { $(id).classList.remove('active'); }
+        
+        document.querySelectorAll('.close-btn').forEach(btn => {
+            btn.onclick = (e) => closeModal(e.target.closest('.modal').id);
+        });
+
+        // ================= 本地存储初始化 =================
+        function loadLocalSettings() {
+            const savedKey = localStorage.getItem('nim_api_key');
+            const savedModel = localStorage.getItem('nim_model');
+            
+            if (savedKey) {
+                state.apiKey = savedKey;
+                $('input-key').value = savedKey;
+            }
+            if (savedModel) {
+                state.model = savedModel;
+                $('select-model').value = savedModel;
+            }
+        }
+
+        // ================= 核心逻辑 =================
+        
+        function startQuiz() {
+            if (state.questions.length === 0) {
+                alert("请先导入题库或使用演示题库！");
+                return;
+            }
+            state.currentIndex = 0;
+            state.scoreRed = 0;
+            state.scoreBlue = 0;
+            state.maxScore = Math.max(state.questions.length * 10, 20); 
+            
+            updateScores();
+            switchPage('page-quiz');
+            loadQuestion();
+        }
+
+        function loadQuestion() {
+            if (state.currentIndex >= state.questions.length) {
+                endQuiz();
+                return;
+            }
+
+            const q = state.questions[state.currentIndex];
+            
+            // 1. 进度条
+            const progressPct = (state.currentIndex / state.questions.length) * 100;
+            $('progress-bar').style.width = `${progressPct}%`;
+            $('progress-text').innerText = `${state.currentIndex + 1} / ${state.questions.length}`;
+
+            // 2. 状态重置
+            state.buzzedTeam = null;
+            state.answered = false;
+            
+            // 3. 渲染中间大字题目与静态选项
+            $('q-title').innerText = q.question;
+            const centerGrid = $('center-options');
+            centerGrid.innerHTML = '';
+            
+            q.options.forEach((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                const div = document.createElement('div');
+                div.className = 'center-option';
+                div.id = `center-opt-${letter}`;
+                div.innerText = `${letter}. ${opt}`;
+                centerGrid.appendChild(div);
+            });
+
+            // 4. 渲染左右两侧的点击选项 (初始隐藏)
+            renderSideOptions('red', q.options);
+            renderSideOptions('blue', q.options);
+
+            // 5. 重置两侧抢答按钮
+            const bRed = $('buzz-red'), bBlue = $('buzz-blue');
+            bRed.disabled = false; bBlue.disabled = false;
+            bRed.classList.remove('active'); bBlue.classList.remove('active');
+            bRed.classList.add('ready'); bBlue.classList.add('ready');
+            bRed.innerText = "按此抢答"; bBlue.innerText = "按此抢答";
+            
+            // 隐藏面板
+            $('side-options-red').classList.remove('show');
+            $('side-options-blue').classList.remove('show');
+            $('btn-next').style.display = 'none';
+        }
+
+        function renderSideOptions(team, options) {
+            const container = $(`side-options-${team}`);
+            container.innerHTML = '';
+            options.forEach((opt, idx) => {
+                const letter = String.fromCharCode(65 + idx);
+                const btn = document.createElement('button');
+                btn.className = 'side-option-btn';
+                btn.innerText = `${letter}. ${opt}`;
+                btn.onclick = () => handleAnswer(team, letter, btn);
+                container.appendChild(btn);
+            });
+        }
+
+        function handleBuzz(team) {
+            if (state.buzzedTeam || state.answered) return;
+            
+            state.buzzedTeam = team;
+            
+            // 按钮状态更新
+            const bRed = $('buzz-red'), bBlue = $('buzz-blue');
+            bRed.disabled = true; bBlue.disabled = true;
+            bRed.classList.remove('ready'); bBlue.classList.remove('ready');
+            
+            const activeBtn = team === 'red' ? bRed : bBlue;
+            activeBtn.classList.add('active');
+            activeBtn.innerText = "抢答成功\n请选答案";
+
+            // 显示对应一侧的选项
+            $(`side-options-${team}`).classList.add('show');
+        }
+
+        function handleAnswer(team, selectedLetter, btnElement) {
+            if (state.answered || !state.buzzedTeam) return;
+            state.answered = true;
+            
+            const q = state.questions[state.currentIndex];
+            const isCorrect = (selectedLetter === q.answer);
+            
+            // 禁用该队的所有选项
+            const sideBtns = $(`side-options-${team}`).querySelectorAll('.side-option-btn');
+            sideBtns.forEach(btn => btn.disabled = true);
+            
+            // 中间静态选项高亮正确答案
+            $(`center-opt-${q.answer}`).classList.add('highlight');
+
+            if (isCorrect) {
+                btnElement.classList.add('correct');
+                if (team === 'red') state.scoreRed += 5;
+                else state.scoreBlue += 5;
+            } else {
+                btnElement.classList.add('wrong');
+                if (team === 'red') state.scoreRed -= 5;
+                else state.scoreBlue -= 5;
+            }
+            
+            updateScores();
+            $('btn-next').style.display = 'inline-block';
+        }
+
+        function updateScores() {
+            $('score-red-text').innerText = state.scoreRed;
+            $('score-blue-text').innerText = state.scoreBlue;
+            
+            let redPct = (state.scoreRed / state.maxScore) * 100;
+            let bluePct = (state.scoreBlue / state.maxScore) * 100;
+            $('score-red-bar').style.width = `${Math.max(0, Math.min(100, redPct))}%`;
+            $('score-blue-bar').style.width = `${Math.max(0, Math.min(100, bluePct))}%`;
+        }
+
+        function nextQuestion() {
+            state.currentIndex++;
+            loadQuestion();
+        }
+
+        function endQuiz() {
+            $('progress-bar').style.width = '100%';
+            $('final-red').innerText = state.scoreRed;
+            $('final-blue').innerText = state.scoreBlue;
+            switchPage('page-end');
+        }
+
+        function showPaper() {
+            const list = $('paper-list');
+            list.innerHTML = '';
+            state.questions.forEach((q, i) => {
+                const div = document.createElement('div');
+                div.className = 'paper-item';
+                div.innerHTML = `<strong style="font-size:18px;">${i+1}. ${q.question}</strong><br>
+                                 <span style="color:var(--text-sub); font-size:14px;">选项: ${q.options.join(' | ')}</span><br>
+                                 <span style="color:var(--success); font-weight:bold; font-size:16px; margin-top:5px; display:inline-block;">正确答案: ${q.answer}</span>`;
+                list.appendChild(div);
+            });
+            openModal('modal-paper');
+        }
+
+        // ================= 文件与模板处理 =================
+        
+        function downloadTemplate(filename, content, type) {
+            const blob = new Blob([content], { type });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url; a.download = filename;
+            document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        }
+
+        function parseCSV(text) {
+            const lines = text.split('\n');
+            const result = [];
+            for (let i = 1; i < lines.length; i++) {
+                if (!lines[i].trim()) continue;
+                const cols = lines[i].split(',');
+                if (cols.length >= 6) {
+                    result.push({
+                        id: i,
+                        question: cols[1].trim(),
+                        options: [cols[2].trim(), cols[3].trim(), cols[4].trim(), cols[5].trim()],
+                        answer: cols[6].trim().toUpperCase()
+                    });
+                }
+            }
+            return result;
+        }
+
+        // ================= 事件绑定 =================
+        
+        // 初始化加载配置
+        loadLocalSettings();
+
+        $('btn-start-demo').onclick = () => { state.questions = [...demoData]; startQuiz(); };
+        $('dev-demo-btn').onclick = () => { state.questions = [...demoData]; startQuiz(); };
+        
+        $('btn-import').onclick = () => $('file-input').click();
+        $('btn-settings').onclick = () => openModal('modal-settings');
+        
+        $('file-input').onchange = (e) => {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    let data;
+                    if (file.name.endsWith('.json')) data = JSON.parse(ev.target.result);
+                    else if (file.name.endsWith('.csv')) data = parseCSV(ev.target.result);
+                    else throw new Error("仅支持 JSON 或 CSV 格式");
+                    
+                    if (!Array.isArray(data) || data.length === 0) throw new Error("数据为空");
+                    state.questions = data;
+                    startQuiz();
+                } catch (err) {
+                    alert("解析失败: " + err.message);
+                }
+            };
+            reader.readAsText(file);
+            e.target.value = '';
+        };
+
+        $('btn-dl-json').onclick = () => {
+            const tmpl = JSON.stringify([{id:1, question:"题目", options:["A项","B项","C项","D项"], answer:"A"}], null, 2);
+            downloadTemplate('template.json', tmpl, 'application/json');
+        };
+        
+        $('btn-dl-csv').onclick = () => {
+            const tmpl = "id,question,optionA,optionB,optionC,optionD,answer\n1,示例题目,选项A,选项B,选项C,选项D,A";
+            downloadTemplate('template.csv', tmpl, 'text/csv');
+        };
+
+        $('buzz-red').onclick = () => handleBuzz('red');
+        $('buzz-blue').onclick = () => handleBuzz('blue');
+        $('btn-next').onclick = nextQuestion;
+        
+        $('btn-restart').onclick = () => switchPage('page-home');
+        
+        $('btn-view-paper-quiz').onclick = showPaper;
+        $('btn-view-paper-end').onclick = showPaper;
+
+        // 保存设置到 localStorage
+        $('btn-save-settings').onclick = () => {
+            const key = $('input-key').value.trim();
+            const model = $('select-model').value;
+            
+            state.apiKey = key;
+            state.model = model;
+            
+            localStorage.setItem('nim_api_key', key);
+            localStorage.setItem('nim_model', model);
+            
+            alert("设置已成功保存到本地！");
+            closeModal('modal-settings');
+        };
+
+        // 测试 API 调用占位
+        async function callNvidiaAI(prompt) {
+            if (!state.apiKey) return console.error("未配置 API Key");
+            try {
+                const res = await fetch('https://integrate.api.nvidia.com/v1/chat/completions', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${state.apiKey}`
+                    },
+                    body: JSON.stringify({
+                        model: state.model,
+                        messages: [{ role: 'user', content: prompt }],
+                        temperature: 0.7
+                    })
+                });
+                return await res.json();
+            } catch (err) {
+                console.error("API 调用失败:", err);
+                return { error: err.message };
+            }
+        }
+
+    </script>
+</body>
+</html>
